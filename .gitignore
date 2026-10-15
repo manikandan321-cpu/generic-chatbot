@@ -1,0 +1,36 @@
+﻿# Secrets and environment files
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Python environments and generated files
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Frontend dependencies and build output
+node_modules/
+dist/
+dist-ssr/
+
+# Local vector database and uploaded partner knowledge
+backend/qdrant_storage/
+backend/knowledge/uploads/
+
+# Logs
+*.log
+
+# Editor files
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Local backup copy
+/backend/app/main.py.before-orchestrate

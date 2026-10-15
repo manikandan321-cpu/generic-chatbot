@@ -1,0 +1,15 @@
+# Secrets and local environment
+.env
+.venv/
+venv/
+
+# Python caches and test output
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Local vector database and uploaded partner documents
+qdrant_storage/
+knowledge/uploads/
