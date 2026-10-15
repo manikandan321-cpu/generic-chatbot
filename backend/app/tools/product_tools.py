@@ -1,4 +1,3 @@
-from app.config.application import APPLICATION_CONFIG
 from app.integrations.api_client import call_api
 from app.integrations.response_mapper import map_response
 from app.integrations.validator import (
@@ -10,20 +9,19 @@ from app.integrations.validator import (
 def _get_product_data(
     product_name: str,
     capability: str,
+    api_endpoints: dict | None = None,
 ):
     """
-    Get product data using the API configured
-    for the requested capability.
+    Get product data using the supplied application's API configuration.
+
+    The active application's API endpoints must be provided by the caller.
+    No application-specific configuration is loaded from this module.
     """
 
-    api_endpoints = APPLICATION_CONFIG.get(
-        "api_endpoints",
-        {},
-    )
+    if not isinstance(api_endpoints, dict):
+        api_endpoints = {}
 
-    endpoint_config = api_endpoints.get(
-        capability,
-    )
+    endpoint_config = api_endpoints.get(capability)
 
     if not endpoint_config:
         return {
@@ -35,7 +33,7 @@ def _get_product_data(
             ),
         }
 
-    # Call the configured API.
+    # Call the API configured for the active application.
     try:
         raw_data = call_api(
             endpoint_config,
@@ -49,27 +47,24 @@ def _get_product_data(
             "success": False,
             "error": "live_data_unavailable",
             "message": (
-                "Live product information could not "
-                "be retrieved right now."
+                "Live product information could "
+                "not be retrieved right now."
             ),
         }
 
-    # Get the response mapping configured
-    # by the host application's developer.
+    # Get the response mapping configured by the host application.
     mapping = endpoint_config.get(
         "response_mapping",
         {},
     )
 
-    # Convert the application's raw API response
-    # into our standard internal format.
+    # Convert the application's API response into our standard format.
     mapped_data = map_response(
         raw_data,
         mapping,
     )
 
-    # The API worked, but the requested product
-    # was not found.
+    # The API worked, but the requested product was not found.
     if not mapped_data.get("product"):
         return {
             "success": False,
@@ -80,8 +75,7 @@ def _get_product_data(
             ),
         }
 
-    # Validate that our standard product data
-    # contains the required fields.
+    # Validate that the response contains the required fields.
     required_fields = validate_required_fields(
         mapped_data,
         [
@@ -101,17 +95,21 @@ def _get_product_data(
     }
 
 
-def get_product_price(product_name: str):
+def get_product_price(
+    product_name: str,
+    api_endpoints: dict | None = None,
+):
     """
     Read-only tool.
 
-    Gets product price using the configured API,
-    response mapping, and data validation.
+    Gets product pricing using the supplied application API,
+    its response mapping, and data validation.
     """
 
     product = _get_product_data(
         product_name,
         "product_price",
+        api_endpoints,
     )
 
     if not product["success"]:
@@ -148,17 +146,21 @@ def get_product_price(product_name: str):
     return result
 
 
-def check_product_stock(product_name: str):
+def check_product_stock(
+    product_name: str,
+    api_endpoints: dict | None = None,
+):
     """
     Read-only tool.
 
-    Gets product stock using the configured API,
-    response mapping, and data validation.
+    Gets product stock using the supplied application API,
+    its response mapping, and data validation.
     """
 
     product = _get_product_data(
         product_name,
         "product_stock",
+        api_endpoints,
     )
 
     if not product["success"]:
@@ -180,9 +182,7 @@ def check_product_stock(product_name: str):
             ),
         }
 
-    stock = float(
-        product["stock"]
-    )
+    stock = float(product["stock"])
 
     return {
         "found": True,

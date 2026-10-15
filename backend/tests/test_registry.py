@@ -1,10 +1,13 @@
-
-from scipy.ndimage._support_alternative_backends import capabilities
-
 import pytest
 
 from app.config.application import APPLICATION_CONFIG
 from app.tools import registry
+
+
+# Explicit test configuration.
+# Production code must receive configuration from the active application.
+TEST_APPLICATION_CAPABILITIES = APPLICATION_CONFIG["capabilities"]
+TEST_API_ENDPOINTS = APPLICATION_CONFIG["api_endpoints"]
 
 
 def test_only_api_backed_tools_are_exposed():
@@ -14,7 +17,12 @@ def test_only_api_backed_tools_are_exposed():
         "product_information": {"sources": ["knowledge"]},
     }
 
-    tools = registry.get_available_tools(capabilities)
+    tools = registry.get_available_tools(
+        capabilities,
+        {
+            "product_price": TEST_API_ENDPOINTS["product_price"],
+        },
+    )
 
     assert {
         item["function"]["name"] for item in tools
@@ -37,8 +45,8 @@ def test_no_tools_are_exposed_when_permission_is_denied(
     )
 
     assert registry.get_available_tools(
-        APPLICATION_CONFIG["capabilities"],
-        APPLICATION_CONFIG.get("api_endpoints", {}),
+        TEST_APPLICATION_CAPABILITIES,
+        TEST_API_ENDPOINTS,
     ) == []
 
 
@@ -64,7 +72,7 @@ def test_execution_is_denied_when_permission_is_revoked(
 
 
 def test_registered_tool_receives_arguments(monkeypatch):
-    def fake_price_lookup(product_name):
+    def fake_price_lookup(product_name, api_endpoints=None):
         return {
             "found": True,
             "product": product_name,
@@ -86,6 +94,9 @@ def test_registered_tool_receives_arguments(monkeypatch):
     result = registry.execute_tool(
         "get_product_price",
         {"product_name": "apple"},
+        capabilities=TEST_APPLICATION_CAPABILITIES,
+        api_endpoints=TEST_API_ENDPOINTS,
+        allow_read_only_apis=True,
     )
 
     assert result == {
@@ -100,6 +111,8 @@ def test_rejects_missing_required_argument():
         registry.execute_tool(
             "get_product_price",
             {},
+            capabilities=TEST_APPLICATION_CAPABILITIES,
+            api_endpoints=TEST_API_ENDPOINTS,
         )
 
 
@@ -111,6 +124,8 @@ def test_rejects_unexpected_argument():
                 "product_name": "apple",
                 "admin": True,
             },
+            capabilities=TEST_APPLICATION_CAPABILITIES,
+            api_endpoints=TEST_API_ENDPOINTS,
         )
 
 
@@ -119,6 +134,8 @@ def test_rejects_empty_product_name():
         registry.execute_tool(
             "get_product_price",
             {"product_name": "   "},
+            capabilities=TEST_APPLICATION_CAPABILITIES,
+            api_endpoints=TEST_API_ENDPOINTS,
         )
 
 
@@ -127,6 +144,8 @@ def test_rejects_non_string_product_name():
         registry.execute_tool(
             "get_product_price",
             {"product_name": 123},
+            capabilities=TEST_APPLICATION_CAPABILITIES,
+            api_endpoints=TEST_API_ENDPOINTS,
         )
 
 
@@ -135,6 +154,8 @@ def test_rejects_oversized_product_name():
         registry.execute_tool(
             "get_product_price",
             {"product_name": "a" * 201},
+            capabilities=TEST_APPLICATION_CAPABILITIES,
+            api_endpoints=TEST_API_ENDPOINTS,
         )
 
 
@@ -162,14 +183,14 @@ def test_rejects_capability_without_api_source():
             capabilities={
                 "product_price": {"sources": ["knowledge"]}
             },
-            api_endpoints=APPLICATION_CONFIG["api_endpoints"],
+            api_endpoints=TEST_API_ENDPOINTS,
         )
 
 
 def test_rejects_endpoint_with_write_method():
-    endpoints = dict(APPLICATION_CONFIG["api_endpoints"])
+    endpoints = dict(TEST_API_ENDPOINTS)
     endpoints["product_price"] = {
-        **endpoints["product_price"],
+        **TEST_API_ENDPOINTS["product_price"],
         "method": "POST",
     }
 
@@ -180,7 +201,7 @@ def test_rejects_endpoint_with_write_method():
         registry.execute_tool(
             "get_product_price",
             {"product_name": "apple"},
-            capabilities=APPLICATION_CONFIG["capabilities"],
+            capabilities=TEST_APPLICATION_CAPABILITIES,
             api_endpoints=endpoints,
         )
 
@@ -339,6 +360,7 @@ def test_dynamic_tool_execution_respects_read_permission(
             endpoints,
         )
 
+
 def test_dynamic_tool_exposes_and_executes_path_parameters(
     monkeypatch,
 ):
@@ -435,3 +457,100 @@ def test_dynamic_api_execution_is_blocked_when_permission_is_disabled(
 
     assert result["error"] == "permission_denied"
     assert api_called is False
+
+
+def test_registered_api_tool_uses_published_endpoint(
+    monkeypatch,
+):
+    captured = {}
+
+    def fake_price_lookup(product_name, api_endpoints=None):
+        captured["product_name"] = product_name
+        captured["api_endpoints"] = api_endpoints
+
+        return {
+            "found": True,
+            "product": product_name,
+            "price": 25.0,
+        }
+
+    monkeypatch.setitem(
+        registry.TOOL_REGISTRY["get_product_price"],
+        "implementation",
+        fake_price_lookup,
+    )
+
+    monkeypatch.setattr(
+        registry,
+        "is_operation_allowed",
+        lambda operation: operation == "read",
+    )
+
+    published_endpoints = {
+        **TEST_API_ENDPOINTS,
+        "product_price": {
+            **TEST_API_ENDPOINTS["product_price"],
+            "url": "https://partner.example/catalog",
+        },
+    }
+
+    result = registry.execute_tool(
+        "get_product_price",
+        {"product_name": "apple"},
+        capabilities=TEST_APPLICATION_CAPABILITIES,
+        api_endpoints=published_endpoints,
+        allow_read_only_apis=True,
+    )
+
+    assert result["found"] is True
+    assert captured["product_name"] == "apple"
+    assert captured["api_endpoints"] is published_endpoints
+
+
+def test_missing_configuration_does_not_use_demo_defaults():
+    assert registry.get_available_tools(
+        TEST_APPLICATION_CAPABILITIES
+    ) == []
+
+    with pytest.raises(PermissionError, match="not enabled"):
+        registry.execute_tool(
+            "get_product_price",
+            {"product_name": "apple"},
+        )
+
+def test_registered_tool_is_denied_when_api_permission_is_disabled(
+    monkeypatch,
+):
+    called = False
+
+    def fake_price_lookup(product_name, api_endpoints=None):
+        nonlocal called
+        called = True
+        return {
+            "found": True,
+            "product": product_name,
+            "price": 12.5,
+        }
+
+    monkeypatch.setitem(
+        registry.TOOL_REGISTRY["get_product_price"],
+        "implementation",
+        fake_price_lookup,
+    )
+
+    monkeypatch.setattr(
+        registry,
+        "is_operation_allowed",
+        lambda operation: operation == "read",
+    )
+
+    result = registry.execute_tool(
+        "get_product_price",
+        {"product_name": "apple"},
+        capabilities=TEST_APPLICATION_CAPABILITIES,
+        api_endpoints=TEST_API_ENDPOINTS,
+        allow_read_only_apis=False,
+    )
+
+    assert result["error"] == "permission_denied"
+    assert called is False

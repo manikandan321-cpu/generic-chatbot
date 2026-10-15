@@ -4,7 +4,6 @@ import re
 
 from app.integrations.api_client import call_api
 
-from app.config.application import APPLICATION_CONFIG
 from app.tools.product_tools import (
     check_product_stock,
     get_product_price,
@@ -239,9 +238,7 @@ def get_available_tools(
     """
 
     if api_endpoints is None:
-        api_endpoints = APPLICATION_CONFIG.get(
-            "api_endpoints", {}
-        )
+        api_endpoints = {}
 
     if not isinstance(capabilities, dict):
         return []
@@ -427,14 +424,10 @@ def execute_tool(
     """
 
     if capabilities is None:
-        capabilities = APPLICATION_CONFIG.get(
-            "capabilities", {}
-        )
+        capabilities = {}
 
     if api_endpoints is None:
-        api_endpoints = APPLICATION_CONFIG.get(
-            "api_endpoints", {}
-        )
+        api_endpoints = {}
 
     if not isinstance(capabilities, dict):
         raise PermissionError(
@@ -500,6 +493,18 @@ def execute_tool(
         arguments,
     )
 
+    # BACKEND SECURITY CHECK:
+    # Every API-backed tool requires explicit application permission.
+    if allow_read_only_apis is not True:
+        return {
+            "success": False,
+            "error": "permission_denied",
+            "message": (
+                "Read-only API integrations are disabled "
+                "for this application."
+            ),
+        }
+
     # Handle configured API integrations separately from fixed tools.
     if dynamic_tool:
 
@@ -552,7 +557,10 @@ def execute_tool(
                 ),
             }
 
-    # Existing approved fixed tools continue to work normally.
+    # Pass the active application's configuration to the tool.
     implementation = tool["implementation"]
 
-    return implementation(**validated_arguments)
+    return implementation(
+        **validated_arguments,
+        api_endpoints=api_endpoints,
+    )
