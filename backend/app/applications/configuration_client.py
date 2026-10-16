@@ -196,15 +196,11 @@ def get_active_application_config() -> dict:
                 "Published API capability names must be unique."
             )
 
-        # Do not expose authenticated endpoints until the host app's
-        # trusted customer identity and authorization context are wired in.
         if access_type == "authenticated":
-            logger.warning(
-                "Skipping authenticated integration '%s': "
-                "trusted customer authorization is not configured.",
-                capability,
+            raise RuntimeError(
+                f"Authenticated API integration '{capability}' is not supported: "
+                "trusted customer identity and per-customer authorization are not configured."
             )
-            continue
 
         capabilities[capability] = {
             "sources": ["api"],

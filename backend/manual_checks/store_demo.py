@@ -1,3 +1,4 @@
+﻿import os
 from qdrant_client import models
 from app.config.application import APPLICATION_CONFIG
 from app.knowledge.loader import load_knowledge_sources
@@ -32,6 +33,14 @@ embeddings = create_embeddings(
 )
 
 client = get_qdrant_client()
+
+if os.environ.get("ALLOW_DESTRUCTIVE_QDRANT_RESET") != "YES":
+    client.close()
+    raise SystemExit(
+        "Safety stop: this legacy demo deletes every point in the "
+        "application_knowledge collection. Only use it against a disposable "
+        "local Qdrant database."
+    )
 
 client.delete(
     collection_name=COLLECTION_NAME,
