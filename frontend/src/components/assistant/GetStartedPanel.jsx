@@ -1,3 +1,4 @@
+import { FrontendBrandLogo } from "./FrontendAppearanceContext.jsx";
 
 import AssistantContentLoader from "./AssistantContentLoader";
 
@@ -53,8 +54,10 @@ function GetStartedPanel({
 
             <div className="get-started-hero">
                 <div className="large-assistant-icon">
+<FrontendBrandLogo>
                     ✦
-                </div>
+                </FrontendBrandLogo>
+</div>
 
                 <h2>{guide.heading}</h2>
 

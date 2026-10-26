@@ -15,6 +15,108 @@ CAPABILITY_PATTERN = re.compile(
 )
 
 
+DEFAULT_FRONTEND_SETTINGS = {
+    "enabled": False,
+    "label": "Ask AI",
+    "size": 58,
+    "backgroundMode": "gradient",
+    "backgroundColor": "#215cff",
+    "gradientEndColor": "#6e8dff",
+    "textColor": "#ffffff",
+    "fontSize": 13,
+    "icon": "sparkles",
+    "logoUrl": "",
+    "shape": "oval",
+    "displayMode": "logo-text",
+    "entranceAnimation": "none",
+    "attentionEffect": "none",
+    "hoverEffect": "none",
+    "clickEffect": "none",
+    "chatWindowAnimation": "none",
+    "welcomeBubbleEnabled": False,
+    "welcomeMessage": "Hi! How can I help?",
+    "welcomeDelaySeconds": 0,
+    "notificationDotEnabled": False,
+    "position": "bottom-right",
+    "horizontalOffset": 24,
+    "verticalOffset": 24,
+    "mobileSize": 54,
+}
+
+
+def get_active_frontend_settings() -> dict:
+    """Fetch only the active appearance settings through the protected Admin API."""
+    admin_url = os.getenv("ORCHESTRATE_ADMIN_URL", "").rstrip("/")
+    application_id = os.getenv("ORCHESTRATE_APPLICATION_ID", "").strip()
+    api_key = os.getenv("ORCHESTRATE_INTERNAL_API_KEY", "")
+    if not admin_url or not application_id or not api_key:
+        raise RuntimeError("Orchestrate frontend settings connection is incomplete.")
+
+    url = (
+        f"{admin_url}/api/internal/applications/"
+        f"{quote(application_id, safe='')}/frontend-settings/active"
+    )
+    request = Request(
+        url,
+        headers={"Accept": "application/json", "X-Internal-API-Key": api_key},
+        method="GET",
+    )
+    try:
+        with urlopen(request, timeout=5) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+    except (HTTPError, URLError, TimeoutError, OSError, json.JSONDecodeError, UnicodeDecodeError) as exc:
+        raise RuntimeError("Could not load published frontend settings.") from exc
+
+    settings = payload.get("settings") if isinstance(payload, dict) else None
+    if not isinstance(settings, dict):
+        raise RuntimeError("Orchestrate returned invalid frontend settings.")
+
+    merged = {**DEFAULT_FRONTEND_SETTINGS, **settings}
+    legacy_sizes = {"small": 46, "medium": 58, "large": 68}
+    if isinstance(merged.get("size"), str) and merged["size"] in legacy_sizes:
+        merged["size"] = legacy_sizes[merged["size"]]
+    if (
+        type(merged.get("enabled")) is not bool
+        or not isinstance(merged.get("label"), str)
+        or not merged["label"].strip()
+        or len(merged["label"]) > 24
+        or type(merged.get("size")) is not int
+        or not 44 <= merged["size"] <= 100
+        or not isinstance(merged.get("backgroundMode"), str)
+        or merged.get("backgroundMode") not in {"gradient", "solid", "soft-gradient", "dark-gradient", "radial-gradient", "aurora-gradient"}
+        or not isinstance(merged.get("shape"), str)
+        or merged.get("shape") not in {"circle", "oval", "pill", "rounded-square", "soft-square", "rounded-rectangle", "rounded-triangle", "soft-triangle", "rounded-diamond", "rounded-hexagon"}
+        or not isinstance(merged.get("displayMode"), str)
+        or merged.get("displayMode") not in {"logo-only", "logo-text", "text-only"}
+        or merged.get("entranceAnimation") not in {"none", "fade", "slide-up", "pop", "bounce"}
+        or merged.get("attentionEffect") not in {"none", "pulse", "glow"}
+        or merged.get("hoverEffect") not in {"none", "lift", "grow", "glow"}
+        or merged.get("clickEffect") not in {"none", "press"}
+        or merged.get("chatWindowAnimation") not in {"none", "fade", "slide-up", "scale"}
+        or type(merged.get("welcomeBubbleEnabled")) is not bool
+        or not isinstance(merged.get("welcomeMessage"), str)
+        or len(merged.get("welcomeMessage", "")) > 120
+        or type(merged.get("welcomeDelaySeconds")) is not int
+        or not 0 <= merged.get("welcomeDelaySeconds", -1) <= 30
+        or type(merged.get("notificationDotEnabled")) is not bool
+        or merged.get("position") not in {"bottom-right", "bottom-left"}
+        or type(merged.get("horizontalOffset")) is not int
+        or not 8 <= merged.get("horizontalOffset", -1) <= 80
+        or type(merged.get("verticalOffset")) is not int
+        or not 8 <= merged.get("verticalOffset", -1) <= 80
+        or type(merged.get("mobileSize")) is not int
+        or not 44 <= merged.get("mobileSize", -1) <= 80
+        or not isinstance(merged.get("icon"), str)
+        or merged.get("icon") not in {"sparkles", "chat", "bot", "none"}
+        or type(merged.get("fontSize")) is not int
+        or not 10 <= merged["fontSize"] <= 24
+        or any(not isinstance(merged.get(key), str) or not re.fullmatch(r"#[0-9A-Fa-f]{6}", merged[key]) for key in ("backgroundColor", "gradientEndColor", "textColor"))
+        or not isinstance(merged.get("logoUrl"), str)
+    ):
+        raise RuntimeError("Orchestrate returned invalid frontend settings.")
+    return merged
+
+
 def get_active_application_config() -> dict:
     """
     Fetch and validate the published configuration for this

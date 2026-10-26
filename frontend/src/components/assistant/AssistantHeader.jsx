@@ -1,3 +1,4 @@
+import { FrontendBrandLogo } from "./FrontendAppearanceContext.jsx";
 
 function AssistantHeader({
     menuOpen,
@@ -11,8 +12,10 @@ function AssistantHeader({
         <div className="drawer-header">
             <div className="assistant-brand">
                 <div className="assistant-avatar">
+<FrontendBrandLogo>
                     <span>✦</span>
-                </div>
+                </FrontendBrandLogo>
+</div>
 
                 <div>
                     <strong>AI Assistant</strong>

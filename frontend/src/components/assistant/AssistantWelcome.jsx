@@ -1,3 +1,4 @@
+import { FrontendBrandLogo } from "./FrontendAppearanceContext.jsx";
 
 import AssistantContentLoader from "./AssistantContentLoader";
 
@@ -37,8 +38,10 @@ function AssistantWelcome({
         <div className="assistant-welcome">
             <div className="welcome-avatar">
                 <div className="welcome-avatar-core">
+<FrontendBrandLogo>
                     ✦
-                </div>
+                </FrontendBrandLogo>
+</div>
             </div>
 
             <span className="welcome-eyebrow">

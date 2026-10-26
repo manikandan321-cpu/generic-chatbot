@@ -29,7 +29,11 @@ from app.knowledge.vector_store import (
 )
 from app.ai.assistant_content_service import generate_assistant_content
 from app.ai.rag_service import get_rag_context
-from app.applications.configuration_client import get_active_application_config
+from app.applications.configuration_client import (
+    DEFAULT_FRONTEND_SETTINGS,
+    get_active_application_config,
+    get_active_frontend_settings,
+)
 from app.services.conversation_store import (
     ConversationStore,
     ConversationStoreCapacityError,
@@ -212,6 +216,16 @@ class CleanupKnowledgeSetRequest(BaseModel):
 @app.get("/health")
 def health():
     return {"status": "ok"}
+
+
+@app.get("/frontend-settings")
+def frontend_settings():
+    """Return public launcher appearance only, never private application config."""
+    try:
+        return get_active_frontend_settings()
+    except Exception:
+        logger.warning("Published frontend settings unavailable; using the default launcher.")
+        return dict(DEFAULT_FRONTEND_SETTINGS)
 
 def _authenticate_internal_api_key(provided_key: str) -> None:
     """Authenticate a trusted backend using the shared internal secret."""

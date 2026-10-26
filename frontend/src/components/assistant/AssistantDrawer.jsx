@@ -40,12 +40,15 @@ function AssistantDrawer({
     assistantContentLoading,
     assistantContentError,
     onRetryAssistantContent,
-}) {
+  frontendSettings,}) {
     return (
         <aside
             className={`ai-drawer ${isOpen ? "drawer-open" : ""
                 }`}
-        >
+
+      data-chat-animation={frontendSettings?.chatWindowAnimation || "none"}
+      data-widget-position={frontendSettings?.position || "bottom-right"}
+    >
             <AssistantHeader
                 menuOpen={menuOpen}
                 onToggleMenu={onToggleMenu}

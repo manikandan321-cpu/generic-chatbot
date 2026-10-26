@@ -1,10 +1,11 @@
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import "./App.css";
 
 import DemoGroceryPage from "./components/host/DemoGroceryPage";
 import AssistantLauncher from "./components/assistant/AssistantLauncher";
 import AssistantDrawer from "./components/assistant/AssistantDrawer";
+import { FrontendAppearanceContext } from "./components/assistant/FrontendAppearanceContext.jsx";
 
 import { sendChatMessage } from "./services/chatApi";
 import useChatHistory from "./hooks/useChatHistory";
@@ -13,6 +14,19 @@ import useAssistantContent from "./hooks/useAssistantContent";
 function App() {
   // Assistant visibility and menu state
   const [isOpen, setIsOpen] = useState(false);
+  const [launcherSettings, setLauncherSettings] = useState(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("http://127.0.0.1:8000/frontend-settings")
+      .then((response) => {
+        if (!response.ok) throw new Error("Frontend settings unavailable");
+        return response.json();
+      })
+      .then((settings) => { if (!cancelled) setLauncherSettings(settings); })
+      .catch(() => { if (!cancelled) setLauncherSettings(null); });
+    return () => { cancelled = true; };
+  }, []);
   const [menuOpen, setMenuOpen] = useState(false);
   const [openCycle, setOpenCycle] = useState(0);
 
@@ -155,9 +169,11 @@ function App() {
       {/* Host application page */}
       <DemoGroceryPage />
 
+      <FrontendAppearanceContext.Provider value={launcherSettings}>
       {/* Floating assistant launcher */}
       {!isOpen && (
         <AssistantLauncher
+          settings={launcherSettings}
           onClick={() => {
             setOpenCycle((previous) => previous + 1);
             setIsOpen(true);
@@ -199,7 +215,10 @@ function App() {
         onMessageChange={setMessage}
         onKeyDown={handleKeyDown}
         onSend={() => sendMessage()}
-      />
+
+          frontendSettings={launcherSettings}
+        />
+      </FrontendAppearanceContext.Provider>
     </div>
   );
 }
